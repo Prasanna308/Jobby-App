@@ -139,3 +139,34 @@
   width: 15px;
   height: 15px;
 }
+.jobs-main-container {
+  display: flex;
+  background-color: black;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 30%;
+  padding: 20px;
+}
+
+.jobs-content {
+  width: 70%;
+  padding: 20px;
+}
+
+.search-bar {
+  display: flex;
+  margin-bottom: 20px;
+}
+
+.jobs-list {
+  list-style: none;
+  padding: 0;
+}
+
+.no-jobs,
+.failure {
+  text-align: center;
+  color: white;
+}

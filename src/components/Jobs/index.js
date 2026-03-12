@@ -1,111 +1,113 @@
 import {Component} from 'react'
 import Cookies from 'js-cookie'
 import Loader from 'react-loader-spinner'
-import {BsSearch} from 'react-icons/bs'
+
 import Header from '../Header'
 import FiltersGroup from '../FiltersGroup'
 import JobCard from '../JobCard'
+import ProfileDetails from '../ProfileDetails'
 
 import './index.css'
 
 const employmentTypesList = [
-  {
-    label: 'Full Time',
-    employmentTypeId: 'FULLTIME',
-  },
-  {
-    label: 'Part Time',
-    employmentTypeId: 'PARTTIME',
-  },
-  {
-    label: 'Freelance',
-    employmentTypeId: 'FREELANCE',
-  },
-  {
-    label: 'Internship',
-    employmentTypeId: 'INTERNSHIP',
-  },
+  {label: 'Full Time', employmentTypeId: 'FULLTIME'},
+  {label: 'Part Time', employmentTypeId: 'PARTTIME'},
+  {label: 'Freelance', employmentTypeId: 'FREELANCE'},
+  {label: 'Internship', employmentTypeId: 'INTERNSHIP'},
 ]
 
 const salaryRangesList = [
-  {
-    salaryRangeId: '1000000',
-    label: '10 LPA and above',
-  },
-  {
-    salaryRangeId: '2000000',
-    label: '20 LPA and above',
-  },
-  {
-    salaryRangeId: '3000000',
-    label: '30 LPA and above',
-  },
-  {
-    salaryRangeId: '4000000',
-    label: '40 LPA and above',
-  },
+  {salaryRangeId: '1000000', label: '10 LPA and above'},
+  {salaryRangeId: '2000000', label: '20 LPA and above'},
+  {salaryRangeId: '3000000', label: '30 LPA and above'},
+  {salaryRangeId: '4000000', label: '40 LPA and above'},
 ]
-
-const apiStatusConstants = {
-  initial: 'INITIAL',
-  success: 'SUCCESS',
-  failure: 'FAILURE',
-  inProgress: 'IN_PROGRESS',
-}
 
 class Jobs extends Component {
   state = {
     jobsList: [],
-    apiStatus: apiStatusConstants.initial,
-    employeeType: [],
-    minimumSalary: 0,
+    isLoading: true,
+    isFailure: false,
     searchInput: '',
+    activeEmployment: [],
+    activeSalary: '',
+    activeLocations: [],
   }
 
   componentDidMount() {
     this.getJobs()
   }
 
+  changeSearchInput = value => {
+    this.setState({searchInput: value})
+  }
+
+  changeEmployeeList = id => {
+    this.setState(
+      prev => ({
+        activeEmployment: prev.activeEmployment.includes(id)
+          ? prev.activeEmployment.filter(each => each !== id)
+          : [...prev.activeEmployment, id],
+      }),
+      this.getJobs,
+    )
+  }
+
+  changeSalary = id => {
+    this.setState({activeSalary: id}, this.getJobs)
+  }
+
+  changeLocation = id => {
+    this.setState(
+      prev => ({
+        activeLocations: prev.activeLocations.includes(id)
+          ? prev.activeLocations.filter(each => each !== id)
+          : [...prev.activeLocations, id],
+      }),
+      this.getJobs,
+    )
+  }
+
   getJobs = async () => {
-    this.setState({apiStatus: apiStatusConstants.inProgress})
-
-    const {employeeType, minimumSalary, searchInput} = this.state
-
-    const apiUrl = `https://apis.ccbp.in/jobs?employment_type=${employeeType.join(
-      ',',
-    )}&minimum_package=${minimumSalary}&search=${searchInput}`
+    const {searchInput, activeEmployment, activeSalary, activeLocations} =
+      this.state
 
     const jwtToken = Cookies.get('jwt_token')
 
+    const apiUrl = `https://apis.ccbp.in/jobs?employment_type=${activeEmployment.join(
+      ',',
+    )}&minimum_package=${activeSalary}&search=${searchInput}&location=${activeLocations.join(
+      ',',
+    )}`
+
     const options = {
-      headers: {
-        Authorization: `Bearer ${jwtToken}`,
-      },
+      headers: {Authorization: `Bearer ${jwtToken}`},
       method: 'GET',
     }
 
+    this.setState({isLoading: true, isFailure: false})
+
     const response = await fetch(apiUrl, options)
 
-    if (response.ok === true) {
-      const data = await response.json()
-      const updatedJobsData = data.jobs.map(eachJob => ({
-        companyLogoUrl: eachJob.company_logo_url,
-        employmentType: eachJob.employment_type,
-        id: eachJob.id,
-        jobDescription: eachJob.job_description,
-        location: eachJob.location,
-        packagePerAnnum: eachJob.package_per_annum,
-        rating: eachJob.rating,
-        title: eachJob.title,
-      }))
-
-      this.setState({
-        jobsList: updatedJobsData,
-        apiStatus: apiStatusConstants.success,
-      })
-    } else {
-      this.setState({apiStatus: apiStatusConstants.failure})
+    if (!response.ok) {
+      this.setState({isFailure: true, isLoading: false})
+      return
     }
+
+    const data = await response.json()
+
+    const updatedJobs = data.jobs.map(each => ({
+      id: each.id,
+      title: each.title,
+      rating: each.rating,
+      companyLogoUrl: each.company_logo_url,
+      location: each.location,
+      employmentType: each.employment_type,
+      packagePerAnnum: each.package_per_annum,
+      jobDescription: each.job_description,
+    }))
+
+    this.setState({jobsList: updatedJobs, isLoading: false})
   }
 
   renderJobsList = () => {
@@ -113,138 +115,80 @@ class Jobs extends Component {
 
     if (jobsList.length === 0) {
       return (
-        <div className="no-jobs-view">
+        <div className="no-jobs">
           <img
             src="https://assets.ccbp.in/frontend/react-js/no-jobs-img.png"
-            className="no-jobs-img"
             alt="no jobs"
           />
-          <h1 className="no-jobs-heading">No Jobs Found</h1>
-          <p className="no-jobs-description">
-            We could not find any jobs. Try other filters.
-          </p>
+          <h1>No Jobs Found</h1>
+          <p>We could not find any jobs. Try other filters</p>
         </div>
       )
     }
 
     return (
-      <div className="all-jobs-container">
-        <ul className="jobs-list">
-          {jobsList.map(eachJob => (
-            <JobCard jobData={eachJob} key={eachJob.id} />
-          ))}
-        </ul>
-      </div>
-    )
-  }
-
-  renderFailureView = () => (
-    <div className="jobs-error-view-container">
-      <img
-        src="https://assets.ccbp.in/frontend/react-js/failure-img.png"
-        alt="failure view"
-        className="jobs-failure-img"
-      />
-      <h1 className="jobs-failure-heading-text">Oops! Something Went Wrong</h1>
-      <p className="jobs-failure-description">
-        We cannot seem to find the page you are looking for
-      </p>
-      <button
-        type="button"
-        className="jobs-failure-button"
-        onClick={this.getJobs}
-      >
-        Retry
-      </button>
-    </div>
-  )
-
-  renderLoadingView = () => (
-    <div className="loader-container" data-testid="loader">
-      <Loader type="ThreeDots" color="#ffffff" height="50" width="50" />
-    </div>
-  )
-
-  renderAllJobs = () => {
-    const {apiStatus} = this.state
-
-    switch (apiStatus) {
-      case apiStatusConstants.inProgress:
-        return this.renderLoadingView()
-      case apiStatusConstants.success:
-        return this.renderJobsList()
-      case apiStatusConstants.failure:
-        return this.renderFailureView()
-      default:
-        return null
-    }
-  }
-
-  changeSearchInput = event => {
-    this.setState({searchInput: event.target.value})
-  }
-
-  onEnterSearchInput = event => {
-    if (event.key === 'Enter') {
-      this.getJobs()
-    }
-  }
-
-  changeSalary = salary => {
-    this.setState({minimumSalary: salary}, this.getJobs)
-  }
-
-  changeEmployeeList = type => {
-    this.setState(
-      prevState => ({
-        employeeType: prevState.employeeType.includes(type)
-          ? prevState.employeeType.filter(each => each !== type)
-          : [...prevState.employeeType, type],
-      }),
-      this.getJobs,
+      <ul className="jobs-list">
+        {jobsList.map(each => (
+          <JobCard key={each.id} jobData={each} />
+        ))}
+      </ul>
     )
   }
 
   render() {
-    const {searchInput} = this.state
+    const {isLoading, searchInput, isFailure} = this.state
 
     return (
       <>
         <Header />
-        <div className="jobs-container">
-          <div className="jobs-content">
+
+        <div className="jobs-main-container">
+          {/* LEFT SIDE */}
+          <div className="sidebar">
+            <ProfileDetails />
+
             <FiltersGroup
+              searchInput={searchInput}
+              changeSearchInput={this.changeSearchInput}
+              getJobs={this.getJobs}
               employmentTypesList={employmentTypesList}
               salaryRangesList={salaryRangesList}
-              changeSearchInput={this.changeSearchInput}
-              searchInput={searchInput}
-              getJobs={this.getJobs}
-              changeSalary={this.changeSalary}
               changeEmployeeList={this.changeEmployeeList}
+              changeSalary={this.changeSalary}
+              changeLocation={this.changeLocation}
             />
+          </div>
 
-            <div className="search-input-jobs-list-container">
-              <div className="search-input-container-desktop">
-                <input
-                  type="search"
-                  className="search-input-desktop"
-                  placeholder="Search"
-                  value={searchInput}
-                  onChange={this.changeSearchInput}
-                  onKeyDown={this.onEnterSearchInput}
-                />
-                <button
-                  type="button"
-                  data-testid="searchButton"
-                  className="search-button-container-desktop"
-                  onClick={this.getJobs}
-                >
-                  <BsSearch className="search-icon-desktop" />
-                </button>
-              </div>
-
-              {this.renderAllJobs()}
+          {/* RIGHT SIDE */}
+          <div className="jobs-content">
+            <div className="search-bar">
+              <input
+                type="search"
+                value={searchInput}
+                onChange={e => this.changeSearchInput(e.target.value)}
+              />
+              <button data-testid="searchButton" onClick={this.getJobs}>
+                🔍
+              </button>
             </div>
+
+            {isFailure ? (
+              <div className="failure">
+                <img
+                  src="https://assets.ccbp.in/frontend/react-js/failure-img.png"
+                  alt="failure view"
+                />
+                <h1>Oops! Something Went Wrong</h1>
+                <p>We cannot seem to find the page you are looking for</p>
+                <button onClick={this.getJobs}>Retry</button>
+              </div>
+            ) : isLoading ? (
+              <div data-testid="loader">
+                <Loader type="ThreeDots" />
+              </div>
+            ) : (
+              this.renderJobsList()
+            )}
           </div>
         </div>
       </>

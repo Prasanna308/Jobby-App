@@ -110,3 +110,15 @@
   margin-left: 10px;
   font-size: 14px;
 }
+.filters-group-container {
+  position: sticky;
+  top: 80px;
+  height: fit-content;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: white;
+}
+.filters-group-container {
+  color: white;
+}
